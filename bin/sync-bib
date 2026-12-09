@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Generate _bibliography/papers.bib from Zotero plus _bibliography/site.yml.
+
+Bibliographic facts (title, authors, venue, pages, DOI, ...) come from the
+Zotero collection named in site.yml. Everything that only the homepage needs
+(venue badge, PDF/slides links, thumbnails, pinned wording) comes from site.yml.
+
+Usage:
+  bin/sync-bib            fetch from the running Zotero and rewrite papers.bib
+  bin/sync-bib --check    show what would change, write nothing
+  bin/sync-bib --from F   read the Zotero export from file F instead of fetching
+
+Zotero must be running with the Better BibTeX plugin (it serves the export on
+localhost:23119).
+"""
+import argparse
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+try:
+    import yaml
+except ImportError:
+    sys.exit("sync-bib needs PyYAML: pip install pyyaml")
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE_YML = ROOT / "_bibliography" / "site.yml"
+PAPERS_BIB = ROOT / "_bibliography" / "papers.bib"
+MONTHS = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"}
+HEADER = (
+    "% GENERATED FILE. Do not edit by hand.\n"
+    "% Source: Zotero + _bibliography/site.yml, merged by bin/sync-bib.\n\n"
+)
+
+ENTRY_RE = re.compile(r"@(\w+)\s*\{\s*([^,\s]+)\s*,")
+FIELD_RE = re.compile(r"\s*([A-Za-z_][\w-]*)\s*=\s*")
+BARE_RE = re.compile(r"[^,\s}]+")
+COMMA_RE = re.compile(r"\s*,")
+CLOSE_RE = re.compile(r"\s*\}")
+
+
+def parse_bib(text):
+    """Parse BibTeX into [(type, key, {field: value})]; values lose their outer delimiters."""
+    entries, i = [], 0
+    while True:
+        m = ENTRY_RE.search(text, i)
+        if not m:
+            return entries
+        typ, key, i, fields = m.group(1).lower(), m.group(2), m.end(), {}
+        while True:
+            fm = FIELD_RE.match(text, i)
+            if not fm:
+                break
+            name, j = fm.group(1).lower(), fm.end()
+            if text[j] == "{":
+                depth, start = 0, j
+                while True:
+                    c = text[j]
+                    if c == "\\":
+                        j += 2
+                        continue
+                    if c == "{":
+                        depth += 1
+                    elif c == "}":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                    j += 1
+                value, j = text[start + 1 : j], j + 1
+            elif text[j] == '"':
+                end = text.index('"', j + 1)
+                value, j = text[j + 1 : end], end + 1
+            else:
+                bm = BARE_RE.match(text, j)
+                value, j = bm.group(0), bm.end()
+            fields[name] = value
+            cm = COMMA_RE.match(text, j)
+            i = cm.end() if cm else j
+        close = CLOSE_RE.match(text, i)
+        if not close:
+            sys.exit(f"cannot parse entry {key!r} near: {text[i:i + 60]!r}")
+        i = close.end()
+        entries.append((typ, key, fields))
+
+
+def format_bib(entries):
+    out = [HEADER]
+    for typ, key, fields in entries:
+        out.append(f"@{typ}{{{key},\n")
+        for name, value in fields.items():
+            if name == "month" and value in MONTHS:
+                out.append(f"  {name} = {value},\n")
+            else:
+                out.append(f"  {name} = {{{value}}},\n")
+        out.append("}\n\n")
+    return "".join(out).rstrip("\n") + "\n"
+
+
+def fetch_zotero(collection):
+    url = "http://127.0.0.1:23119/better-bibtex/export/collection?/1/" + urllib.parse.quote(collection) + ".bibtex"
+    try:
+        with urllib.request.urlopen(url, timeout=120) as r:
+            return r.read().decode("utf-8")
+    except (urllib.error.URLError, OSError) as e:
+        sys.exit(f"cannot reach Zotero ({e}).\nStart Zotero (with Better BibTeX) and run again.")
+
+
+def as_text(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def merge(zotero_entries, cfg):
+    site_only = set(cfg.get("site_only_fields") or [])
+    never = set(cfg.get("never_publish") or [])
+    excluded = set(cfg.get("exclude") or [])
+    by_key = {key: (typ, fields) for typ, key, fields in zotero_entries}
+    wanted = cfg.get("entries") or {}
+
+    missing = [k for k in wanted if k not in by_key]
+    unlisted = [k for k in by_key if k not in wanted and k not in excluded]
+    if missing:
+        msg = ["These entries of site.yml are not in the Zotero collection:"]
+        msg += [f"  {k}" for k in missing]
+        if unlisted:
+            msg.append("Zotero entries not listed in site.yml (was a citation key renamed?):")
+            msg += [f"  {k}" for k in unlisted]
+        sys.exit("\n".join(msg))
+
+    merged = []
+    for zkey, spec in wanted.items():
+        spec = spec or {}
+        typ, zfields = by_key[zkey]
+        drop = set(spec.get("drop") or []) | never | site_only
+        fields = {n: v for n, v in zfields.items() if n not in drop}
+        for section in ("override", "site"):
+            for name, value in (spec.get(section) or {}).items():
+                fields[name] = as_text(value)
+        merged.append((spec.get("type", typ), spec.get("key", zkey), fields))
+    return merged, unlisted
+
+
+def describe_changes(old, new):
+    lines = []
+    old_by, new_by = {k: (t, f) for t, k, f in old}, {k: (t, f) for t, k, f in new}
+    for key in new_by:
+        if key not in old_by:
+            lines.append(f"+ {key} (new entry)")
+    for key in old_by:
+        if key not in new_by:
+            lines.append(f"- {key} (removed)")
+    for key, (typ, fields) in new_by.items():
+        if key not in old_by:
+            continue
+        otyp, ofields = old_by[key]
+        if typ != otyp:
+            lines.append(f"~ {key}: type {otyp} -> {typ}")
+        for name in dict.fromkeys([*ofields, *fields]):
+            a, b = ofields.get(name), fields.get(name)
+            if a != b:
+                short = lambda s: "(none)" if s is None else (s if len(s) < 70 else s[:67] + "...")
+                lines.append(f"~ {key}: {name}: {short(a)} -> {short(b)}")
+    if [k for _, k, _ in old if k in new_by] != [k for _, k, _ in new if k in old_by]:
+        lines.append("~ entry order changed")
+    return lines
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="report changes without writing")
+    ap.add_argument("--from", dest="source", help="read the Zotero export from this file")
+    args = ap.parse_args()
+
+    cfg = yaml.safe_load(SITE_YML.read_text(encoding="utf-8"))
+    raw = Path(args.source).read_text(encoding="utf-8") if args.source else fetch_zotero(cfg["zotero_collection"])
+    merged, unlisted = merge(parse_bib(raw), cfg)
+
+    old = parse_bib(PAPERS_BIB.read_text(encoding="utf-8")) if PAPERS_BIB.exists() else []
+    changes = describe_changes(old, merged)
+    for line in changes:
+        print(line)
+    if not changes:
+        print("papers.bib is up to date.")
+    if unlisted:
+        print("\nIn Zotero but not on the homepage (add to `entries` or `exclude` in site.yml):")
+        for key in unlisted:
+            print(f"  {key}")
+
+    if args.check:
+        sys.exit(1 if changes else 0)
+    text = format_bib(merged)
+    if not PAPERS_BIB.exists() or PAPERS_BIB.read_text(encoding="utf-8") != text:
+        PAPERS_BIB.write_text(text, encoding="utf-8")
+        print(f"\nwrote {PAPERS_BIB.relative_to(ROOT)} ({len(merged)} entries)")
+
+
+if __name__ == "__main__":
+    main()

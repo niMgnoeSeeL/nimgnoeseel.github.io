@@ -1,0 +1,306 @@
+# Homepage-only publication data.
+#
+# bin/sync-bib merges this file with the Zotero collection named below and
+# writes _bibliography/papers.bib. Edit bibliographic facts (title, authors,
+# venue, pages, DOI) in Zotero, edit homepage-only data here, then run
+# bin/sync-bib. Never edit papers.bib by hand; the next run overwrites it.
+#
+#   entries           papers shown on the homepage, newest first, keyed by
+#                     their Zotero citation key
+#     key             citation key used on the homepage, if it differs
+#     site            homepage-only fields: badge, PDF, slides, thumbnail, ...
+#     override        fields whose homepage wording differs from Zotero;
+#                     delete a line to use the Zotero value instead
+#     drop            Zotero fields left out for this paper
+#   exclude           Zotero entries that are not shown on the homepage
+#   site_only_fields  fields always taken from this file, never from Zotero
+#   never_publish     Zotero fields removed from every entry
+
+zotero_collection: My Publications
+site_only_fields:
+- abbr
+- selected
+- bibtex_show
+- pdf
+- slides
+- poster
+- preview
+- artifact
+- award
+- award_name
+- code
+- html
+- video
+- website
+- supp
+- blog
+- arxiv
+- additional_info
+- annotation
+- altmetric
+- google_scholar_id
+- inspirehep_id
+never_publish:
+- file
+- shorthand
+exclude:
+- leeCausalProgramDependence2021
+- liu2025llmgenerateregressiontests
+entries:
+  leeAgenticProofPropertyBased2026:
+    key: ICSE27-propertytemplate
+    site:
+      abbr: ICSE
+      selected: true
+      pdf: propertytemplate-paper.pdf
+      preview: propertytemplate-image.png
+      artifact: https://anonymous.4open.science/r/AgentLeanDiscprop-1597/
+      bibtex_show: true
+    override:
+      title: Agentic Proof and Property-Based Testing via Property-Templates in Data-Intensive Computing
+      author: Lee*, Seongmin and Wu*, Yaoxuan and Kim, Miryung
+      booktitle: Proceedings of the {{IEEE}}/{{ACM}} 49th {{International Conference}} on {{Software Engineering}} (ICSE'27)
+      month: apr
+      abstract: "\n    As the cost of code generation becomes cheaper with AI, the new bottleneck in software engineering has shifted to intent specification and validation. Overcoming this durability crisis of AI-driven coding requires more than traditional fuzzing: each candidate property must be <em>proven</em> correct over a model and <em>shown to hold</em> on the real implementation, making formal proof and systematic property-based testing (PBT) complementary. However, validating properties this way at scale requires solving two subproblems: verifying candidate properties and operationalizing PBT without AI hallucination. We hypothesize that recurring property patterns, cast as <em>property templates</em>—abstract, parameterized forms with holes—address both at once.\n\n    This paper investigates recurring property patterns in Apache Spark. In data-intensive scalable computing systems, correctness properties arise from the principles of data partition, computation decomposition, and dataflow computation. For instance, aggregation decomposition relates a global function executed on the entire dataset to a local function followed by a recombiner. We design an agentic, dual-track validation framework that uses property templates to formally verify correctness in the Lean 4 theorem prover and instantiate PBT templates as executable PySpark tests. Our evaluation shows that property templates increase agentic proof engineering success by up to 2.6× (1.6× on average) and reduce proof hallucinations by 59\\%. Template-guided PBT synthesis reduces intent misalignments from 22 to 1 and cuts synthesis cost by up to 5.7× (3.8× on average). Template-guided synthesis further exceeds a state-of-the-art Spark fuzzer and approaches unguided LLM-based PBT on code coverage. Finally, comparing the two tracks is informative: when a proof succeeds yet a PBT finds a counterexample, the mismatch identifies a gap between the formal model and implementation.\n  "
+    drop:
+    - series
+    - eprint
+    - primaryclass
+    - doi
+    - archiveprefix
+  leeAccurateLowCostResidual2026:
+    site:
+      abbr: ASE
+      selected: true
+      pdf: profrr-paper.pdf
+      preview: profrr-image.png
+      artifact: https://doi.org/10.5281/zenodo.19244795
+      bibtex_show: true
+    override:
+      author: Lee, Seongmin and Özgü, Işıl and Böhme, Marcel and Kim, Miryung
+      eventtitle: 2026 41st {{IEEE}}/{{ACM International Conference}} on {{Automated Software Engineering}} ({{ASE}})
+      month: oct
+      pages: 2831--2842
+      doi: 10.1145/3832783.3837519
+      abstract: "\n    Estimating the <em>residual risk</em> of undiscovered bugs—and thus when to stop fuzzing—is critical for determining testing adequacy. Traditionally, this assessment relies on coverage instrumentation, which records <em>complete coverage</em> of every execution but imposes a 60–70\\% performance slowdown, reducing fuzzing throughput and delaying bug discovery. This overhead raises a fundamental question: <em>can partial observation provide high-fidelity confidence at a fraction of the coverage instrumentation cost?</em>\n\n    We propose a risk assessment method in the context of <em>black-box fuzzing</em> that leverages <em>hardware-enabled performance profiling</em>—replacing coverage instrumentation with instruction pointer (IP) sampling—as the core mechanism for low-overhead observation. To recover the accuracy inevitably lost to the sparse nature of sampling, we employ <em>must-execute analysis</em>, a static control-flow analysis that identifies all statements and basic blocks that <em>must</em> have executed to reach, or must execute after, an observed sample, effectively reconstructing missing execution paths from partial observations. Despite the partial coverage inherent to profiler-based sampling, our risk estimation method achieves 4.27× higher throughput than complete-coverage instrumentation, enabling fuzzing campaigns to reach stopping thresholds 2× faster while maintaining high accuracy (1.73 average relative error compared to the ground truth). Ultimately, this efficiency translates into superior bug discovery, triggering more bugs with speedups of up to 10× within the same time budget.\n  "
+  liuEvaluatingLLMbasedRegression2026:
+    key: FSE26-llmregression
+    site:
+      pdf: llm-regression-paper.pdf
+      bibtex_show: true
+      abbr: FSE
+      selected: true
+      preview: llm-regression-image.png
+      artifact: https://github.com/niMgnoeSeeL/cleverest
+    override:
+      title: Evaluating LLM-Based Regression Test Generation
+      author: Liu*, Jing and Lee*, Seongmin and Losiouk, Eleonora and Böhme, Marcel
+      journal: Proc. ACM Softw. Eng.
+      number: FSE
+      articleno: FSE122
+      pages: FSE122:1--FSE122:23
+      month: jul
+      abstract: "\n    Large Language Models (LLMs) have shown tremendous promise in automated software engineering. In this paper, we investigate the opportunities of LLMs for just-in-time regression test generation for programs, like parsers, interpreters, or compilers, that take highly structured, human-readable inputs. When a new bug fix or code change is committed, the repository (as part of the CI/CD workflow) runs an LLM for a few minutes to generate regression test cases for that commit that exercise the changed code and potentially trigger any bugs.\n\n    Specifically, we investigate LLM-based regression test generation as a machine translation task that takes the developer-provided commit message, the code change, and the name of the input format (e.g., XML) and produces regression test cases for the described change in the given input format. In our experiments testing 72 commits to Mujs, Libxml2, Poppler, JerryScript, Z3, PHP, JQ, and MicroPython, our feedback-directed, zero-shot LLM-based prototype Cleverest performed well, even if we did not provide the code change. In under 2 minutes, on average, Cleverest found as many bugs as the state-of-the-art directed greybox fuzzer WAFLGo in 24 hours, even though WAFLGo started with a commit-reaching seed corpus in the majority of cases. If we amplify the Cleverest-generated test cases using those as a seed corpus in coverage-guided greybox fuzzing, the number of bugs found doubles. We call the integration with fuzzing as ClevFuzz.\n\n    In addition, we found that some commit messages are more expressive than others, thus we wonder how this impacts the effectiveness of Cleverest. Our results above demonstrate that Cleverest picks up on the change intention. For instance, if the commit message describes that this patch changes how floating point variables are treated in the Mujs JavaScript interpreter, then Cleverest generates JavaScript programs that contain floating point variables. To study the impact of expressiveness, we change the commit messages minimally to reduce and increase the information in the commit message, respectively, and find a substantial impact on effectiveness. For instance, adding 17 words on average (max. 43) to make ineffective commit messages more expressive significantly increased the number of bugs found.\n  "
+    drop:
+    - series
+  madadiBugsWeTrust2026:
+    key: FSE26-concordance
+    site:
+      pdf: concordance-paper.pdf
+      preview: concordance-image.png
+      bibtex_show: true
+      abbr: FSE
+      selected: true
+      artifact: https://github.com/ardier/in_bugs_we_trust/
+    override:
+      author: Madadi*, Ardi and Lee*, Seongmin and Aschermann, Cornelius and Böhme, Marcel
+      journal: Proc. ACM Softw. Eng.
+      number: FSE
+      articleno: FSE084
+      pages: FSE084:1--FSE084:22
+      month: jul
+      abstract: "\n    In Google's FuzzBench platform, we find that the outcome of coverage-based evaluation more strongly agrees with the outcome of a bug-based evaluation than an independent bug-based evaluation itself. Recently, Böhme et al. found that despite a very strong correlation between coverage achieved and bugs found, there is no strong agreement between the outcome of a coverage- and a bug-based evaluation: The fuzzer best at achieving coverage may be the worst at finding bugs. However, in trying to explain this moderate agreement, we wondered whether the outcome of bug-based benchmarking itself is perhaps much more “noisy” and turned to applied statistics to develop the tools necessary to investigate our hypothesis.\n\n    In this paper, we call this degree of “noisiness” of a benchmarking outcome the concordance of the benchmarking procedure and quantify it using a measure of statistical reliability widely used in psychology, called mean split-half reliability, i.e., the expected agreement on the benchmark outcome between two random halves of the benchmarking suite. In our experiments with FuzzBench and Magma, we find that the concordance of coverage-based benchmarking is consistently strong while that of bug-based benchmarking is weak on FuzzBench and moderate on Magma. In contrast to FuzzBench, for the Magma benchmark suite (which was designed for bug-based evaluation) a coverage-based evaluation does not predict the outcome of a bug-based evaluation better than an independent bug-based evaluation.\n\n    Moreover, to demonstrate the utility of concordance also for developers of benchmarking suites, we investigate concordance as a measure of benchmarking efficiency, as in green fuzzer benchmarking. We empirically confirm that the resources of a procedure with higher concordance can be reduced more substantially (in terms of campaign length or benchmark sampling size) while maintaining a similar benchmark outcome as a procedure with lower concordance. We report the corresponding savings in terms of carbon emissions.\n  "
+    drop:
+    - series
+  leeDependencyawareResidualRisk2026:
+    key: lee2025dependenceResidual
+    site:
+      pdf: structrr-paper.pdf
+      slides: structrr-slides.pdf
+      artifact: https://github.com/niMgnoeSeeL/struct-disc-prob
+      bibtex_show: true
+      abbr: ICSE
+      selected: true
+      preview: structrr-image.png
+    override:
+      title: Dependency-aware Residual Risk Analysis
+      booktitle: Proceedings of the {{IEEE}}/{{ACM}} 48th {{International Conference}} on {{Software Engineering}} (ICSE'26)
+      doi: 10.1145/3744916.3773180
+      month: apr
+      abstract: "\n    However much we test a software system, some <em>residual risk</em> of undiscovered bugs always remains. If we model test generation as a sampling process, the residual risk can be defined as the probability that the next test input reveals a bug. This risk is upper-bounded by the <em>discovery probability (DP)</em>, i.e., the probability that the next test input covers new code, which itself is upper-bounded by the <em>coverage rate</em>, i.e., the expected number of new coverage elements per test input. Prior work introduced the <em>Good-Turing estimator (GoTu)</em> to estimate residual risk via coverage rate. However, we find that GoTu substantially overestimates, leading to undue optimism in bug finding because (i) the coverage rate is only a loose upper bound, and (ii) GoTu ignores <em>dependencies</em> among coverage elements.\n\n    We propose <em>dependency-aware DP estimation</em> for residual risk analysis. Our estimator directly estimates DP <em>and</em> accounts for dependencies among coverage elements using <em>Ma and Chao</em>'s sample coverage estimation. A naive implementation requires space proportional to the number of coverage elements and executions, which can be prohibitively large. To make it practical, we introduce two optimizations: dependency-aware node removal, which reduces the number of coverage elements to observe, and online singleton cluster maintenance, which eliminates the need to record observed coverage elements in each execution.\n\n    A comparison of our estimator and GoTu on real-world software from FuzzBench demonstrates a substantial reduction in estimation error. If we stopped the campaign when the estimate of residual risk fell below a certain threshold, GoTu would lead a tester to waste 7× more time than our estimator before deciding to stop. Our estimator achieves a median absolute error of only one-fifth that of GoTu. Finally, our bug-based analysis shows that our estimator achieves one to two orders of magnitude lower error than GoTu.\n  "
+    drop:
+    - series
+  tuCottontailLargeLanguage2026:
+    key: Cottontail
+    site:
+      pdf: cottontail-paper.pdf
+      preview: cottontail-image.png
+      bibtex_show: true
+      abbr: S\&P
+      selected: true
+      artifact: https://github.com/Cottontail-Proj/cottontail
+    override:
+      title: 'Cottontail: LLM-Driven Concolic Execution for Highly Structured Test Input Generation'
+      booktitle: 2026 {{IEEE Symposium}} on {{Security}} and {{Privacy}} ({{S\&P}}'26)
+      doi: 10.1109/SP63933.2026.00110
+      month: may
+      publisher: IEEE
+      abstract: "\n    How can we perform concolic execution to generate highly structured test inputs for systematically testing parsing programs? Existing concolic execution engines are significantly restricted by (1) input structure-agnostic path constraint selection, leading to the waste of testing effort or missing coverage; (2) limited constraint-solving capability, yielding many syntactically invalid test inputs; (3) reliance on manual acquisition of highly structured seed inputs, resulting in non-continuous testing.\n\n    This paper proposes Cottontail, a new Large Language Model (LLM)-driven concolic execution engine, to mitigate the above limitations. A more complete program path representation, named Expressive Structural Coverage Tree (ESCT), is first constructed to select structure-aware path constraints. Later, an LLM-driven constraint solver based on a Solve-Complete paradigm is designed to solve the path constraints smartly to get test inputs that are not only satisfiable to the constraints but also valid to the input syntax. Finally, a history-guided seed acquisition is employed to obtain new highly structured test inputs either before testing starts or after testing is saturated.\n  \n    We implemented Cottontail on top of SymCC and evaluated eight extensively tested open-source libraries across four different formats (XML, SQL, JavaScript, and JSON). Cottontail significantly outperforms baseline approaches by 30.73% and 41.32% on average in terms of line and branch coverage. Besides, Cottontail found six previously unknown vulnerabilities (six CVEs assigned). We have reported these issues to developers, and four out of them have been fixed so far.\n  "
+    drop:
+    - series
+  kimRefiningFuzzedCrashing2025:
+    site:
+      bibtex_show: true
+      abbr: FSE-W
+      pdf: diffmin-paper.pdf
+    override:
+      date: '2025-07-28'
+      location: New York, NY, USA
+      url: https://dl.acm.org/doi/10.1145/3696630.3731436
+    drop:
+    - address
+  leeAccountingMissingEvents2025:
+    key: lee2024accounting
+    site:
+      pdf: leak-paper.pdf
+      artifact: https://zenodo.org/records/14884631
+      slides: leak-slides.pdf
+      bibtex_show: true
+      preview: leak-image.png
+      abbr: ICSE
+      selected: true
+    override:
+      booktitle: Proceedings of the {{IEEE}}/{{ACM}} 47th {{International Conference}} on {{Software Engineering}} (ICSE'25)
+      doi: 10.1109/ICSE55347.2025.00018
+      abstract: The leakage of secret information via a public channel is a critical privacy flaw in software systems. The more information is leaked per observation, the less time an attacker needs to learn the secret. Due to the size and complexity of the modern software, and because some empirical facts are not available to a formal analysis of the source code, researchers started investigating statistical methods using program executions as samples. However, current statistical methods require a high sample coverage. Ideally, the sample is large enough to contain every possible combination of secret \${\textbackslash}times\$ observable value to accurately reflect the joint distribution of \${\textbackslash}langle\$secret, observable\${\textbackslash}rangle\$. Otherwise, the information leakage is severely underestimated, which is problematic as it can lead to overconfidence in the security of an otherwise vulnerable program. In this paper, we introduce an improved estimator for information leakage and propose to use methods from applied statistics to improve our estimate of the joint distribution when sample coverage is low. The key idea is to reconstruct the joint distribution by casting our problem as a multinomial estimation problem in the absence of samples for all classes. We suggest two approaches and demonstrate the effectiveness of each approach on a set of benchmark subjects. We also propose novel refinement heuristics, which help to adjust the joint distribution and gain better estimation accuracy. Compared to existing statistical methods for information leakage estimation, our method can safely overestimate the mutual information and provide a more accurate estimate from a limited number of program executions.
+  leeHowMuchUnseen2025:
+    site:
+      pdf: unseen-paper.pdf
+      poster: unseen-poster.pdf
+      artifact: https://github.com/niMgnoeSeeL/UnseenGA
+      award_name: Spotlight
+      award: ':trophy: The paper was selected as ICLR''25 Spotlight (Top 5% of accepted papers).'
+      bibtex_show: true
+      preview: unseen-image.png
+      abbr: ICLR
+      selected: true
+    override:
+      booktitle: Proceedings of the 13th International Conference on Learning Representations (ICLR'25)
+  leeCausalProgramDependence2025:
+    site:
+      pdf: cpda-paper.pdf
+      artifact: https://github.com/niMgnoeSeeL/cfl
+      bibtex_show: true
+      preview: cpda-image.png
+      abbr: SCP
+      selected: true
+  liyanageExtrapolatingCoverageRate2024:
+    site:
+      artifact: https://doi.org/10.5281/zenodo.10575734
+      pdf: extrapolate-paper.pdf
+      slides: extrapolate-slide.pdf
+      poster: extrapolate-poster.pdf
+      bibtex_show: true
+      preview: extrapolate-image.png
+      abbr: ICSE
+      selected: true
+    override:
+      author: Liyanage*, Danushka and Lee*, Seongmin and Tantithamthavorn, Chakkrit and B{\"o}hme, Marcel
+      isbn: '9798400702174'
+  leeStatisticalReachabilityAnalysis2023:
+    site:
+      pdf: sra-paper.pdf
+      slides: sra-slide.pdf
+      poster: sra-poster.pdf
+      artifact: https://github.com/niMgnoeSeeL/sra
+      bibtex_show: true
+      preview: sra-image.png
+      abbr: ESEC/FSE
+      selected: true
+    override:
+      isbn: '9798400703270'
+  leeStatisticalProgramDependence2022:
+    site:
+      bibtex_show: true
+      slides: defense-slides.pdf
+      abbr: PhD Thesis
+  leeObservationbasedApproximateDependency2021:
+    site:
+      bibtex_show: true
+      pdf: moad-paper-jss.pdf
+      slides: moad-slides-kcse.pdf
+      artifact: https://doi.org/10.5281/zenodo.4740439
+      preview: moad-image.png
+      abbr: JSS
+  ohEffectivelySamplingHigher2021:
+    site:
+      pdf: mutant-causal-paper.pdf
+      bibtex_show: true
+      abbr: Mutation
+  leeScalableApproximateProgram2020:
+    site:
+      pdf: doctoral-symposium-paper.pdf
+      bibtex_show: true
+      abbr: ICSE-W
+  langdonGeneticImprovementICSE2020:
+    site:
+      pdf: gi2020-paper.pdf
+      bibtex_show: true
+      abbr: Soft. Eng. Notes
+  leeEvaluatingLexicalApproximation2020:
+    site:
+      pdf: mobs-paper-jss.pdf
+      bibtex_show: true
+      artifact: https://doi.org/10.5281/zenodo.5004724
+      slides: mobs-slides-icsme.pdf
+      preview: mobs-image.png
+      abbr: JSS
+  leeMOADModelingObservationBased2019:
+    site:
+      pdf: moad-paper-scam.pdf
+      bibtex_show: true
+      artifact: https://doi.org/10.5281/zenodo.4740439
+      abbr: SCAM
+    override:
+      booktitle: 2019 19th {{International Working Conference}} on {{Source Code Analysis}} and {{Manipulation}} ({{SCAM'19}})
+  leeClassifyingFalsePositive2019:
+    site:
+      pdf: cnn-paper.pdf
+      slides: cnn-slides.pdf
+      bibtex_show: true
+      abbr: ICST
+    override:
+      booktitle: 2019 12th {{IEEE Conference}} on {{Software Testing}}, {{Validation}} and {{Verification}} ({{ICST'19}})
+  leeMOBSMultioperatorObservationbased2018:
+    site:
+      pdf: mobs-paper-icse-companion.pdf
+      bibtex_show: true
+      artifact: https://doi.org/10.5281/zenodo.5004724
+      poster: mobs-poster.pdf
+      abbr: ICSE-W
+    override:
+      title: '{{MOBS}}: Multi-Operator Observation-Based Slicing Using Lexical Approximation of Program Dependence'
+  anPYGGIPythonGeneral2017:
+    site:
+      pdf: pyggi-paper.pdf
+      bibtex_show: true
+      artifact: https://github.com/coinse/pyggi
+      abbr: KIISE
+  leeHyperheuristicObservationBased2017:
+    site:
+      bibtex_show: true
+      abbr: SSBSE
+  sohnAmortisedDeepParameter2016:
+    site:
+      bibtex_show: true
+      abbr: SSBSE
