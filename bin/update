@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""One command after editing profile.json or Zotero: regenerate everything, then publish.
+
+Usage:
+  bin/update                    regenerate, show what changed, ask before publishing
+  bin/update --news "TEXT"      also add a news item dated today (Markdown allowed)
+  bin/update -m "MESSAGE"       commit message (default: "Update profile")
+  bin/update --yes              publish without asking
+  bin/update --no-push          regenerate only
+
+What it does, in order:
+  1. bin/sync-bib          Zotero + profile.json -> _bibliography/papers.bib
+  2. bin/build-profile     profile.json -> web CV, talks list, CV/cv.tex
+  3. checks                paper files exist, every venue badge has a filter button
+  4. PDF CV                compiles CV/cv.tex; bolds the own name and stars co-first
+                           authors (papers with `"cofirst": true` under `cv`);
+                           copies the result to assets/pdf/cv.pdf if it changed
+  5. news                  writes _news/announcement_N.md when --news is given
+  6. publish               commits and pushes this repository and the CV folder
+
+Zotero must be running. Without the CV folder, step 4 is skipped.
+"""
+import argparse
+import datetime
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BIN = ROOT / "bin"
+CV = ROOT / "CV"
+PROFILE = ROOT / "profile.json"
+SITE_PDF = ROOT / "assets" / "pdf" / "cv.pdf"
+CV_TRACKED = ["cv.tex", "cv.bbl", "cv.pdf", "cv-publications.bib", "mypublications.bib"]
+FILE_FIELDS = {"pdf": "assets/pdf", "slides": "assets/pdf", "poster": "assets/pdf", "preview": "assets/img/publication_preview"}
+
+
+def run(cmd, cwd=ROOT, check=True, quiet=False):
+    result = subprocess.run(cmd, cwd=cwd, text=True, capture_output=quiet)
+    if check and result.returncode != 0:
+        if quiet:
+            sys.stderr.write(result.stdout[-3000:] + result.stderr[-3000:])
+        sys.exit(f"\nstopped: `{' '.join(map(str, cmd))}` failed")
+    return result
+
+
+def step(title):
+    print(f"\n== {title}", flush=True)
+
+
+# ---------- checks ----------
+
+def check_profile(profile):
+    """Problems that would otherwise show up only on the live site."""
+    papers = profile["papers"]
+    problems = []
+    known = set(re.findall(r'"((?:[^"\\]|\\.)*)"', (ROOT / "assets/js/bibsearch.js").read_text(encoding="utf-8").split("];")[0]))
+    listed = {key for section in papers["cv_sections"] for key in section["papers"]}
+    for key, entry in papers["entries"].items():
+        site = entry.get("site") or {}
+        for field, folder in FILE_FIELDS.items():
+            value = site.get(field)
+            if value and not str(value).startswith("http") and not (ROOT / folder / str(value)).exists():
+                problems.append(f"{key}: {field} file not found: {folder}/{value}")
+        abbr = str(site.get("abbr", "")).replace("\\&", "&")
+        if abbr and abbr not in known:
+            problems.append(f'{key}: venue "{abbr}" has no filter button; add it to VENUE_GROUPS in assets/js/bibsearch.js')
+        if "cv" in entry and key not in listed:
+            problems.append(f"{key}: has a `cv` block but is in no group of papers.cv_sections, so the CV omits it")
+    for path in list((ROOT / "assets").rglob("*")):
+        if path.is_file() and path.stat().st_size > 95 * 1024 * 1024:
+            problems.append(f"{path.relative_to(ROOT)}: larger than 95 MB; GitHub rejects files over 100 MB")
+    return problems
+
+
+# ---------- PDF CV ----------
+
+def mark_authors(bbl, name, cofirst_keys):
+    """Bold the own name everywhere; star the first two authors of co-first papers."""
+    out = []
+    for block in re.split(r"(?=\\bibitem\{)", bbl):
+        m = re.match(r"(\\bibitem\{([^}]*)\}\n)(.*?)(\n\\newblock.*)", block, re.S)
+        if not m:
+            out.append(block)
+            continue
+        head, key, authors, rest = m.groups()
+        authors = re.sub(r"\s+", " ", authors)
+        if key in cofirst_keys:
+            parts = re.split(r"(, and | and |, )", authors, maxsplit=2)
+            for i in (0, 2):
+                if i < len(parts):
+                    parts[i] = "*" + parts[i]
+            authors = "".join(parts)
+        authors = authors.replace("*" + name, "\\textbf{*" + name + "}")
+        authors = re.sub(r"(?<![*{])" + re.escape(name), lambda _: "\\textbf{" + name + "}", authors)
+        out.append(head + authors + rest)
+    return "".join(out)
+
+
+def pdf_text(path):
+    if not shutil.which("pdftotext"):
+        return None
+    return subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True).stdout
+
+
+def build_cv_pdf(profile):
+    """Compile in a scratch folder; touch the CV folder only when the result differs."""
+    entries = profile["papers"]["entries"]
+    cofirst = {e["cv"].get("key", key) for key, e in entries.items() if e.get("cv", {}).get("cofirst")}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for name in ("cv.tex", "cv-publications.bib"):
+            shutil.copy(CV / name, tmp / name)
+        latex = ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "cv.tex"]
+        run(latex, cwd=tmp, quiet=True)
+        run(["bibtex", "cv"], cwd=tmp, quiet=True)
+        bbl = tmp / "cv.bbl"
+        bbl.write_text(mark_authors(bbl.read_text(encoding="utf-8"), profile["basics"]["name"], cofirst), encoding="utf-8")
+        run(latex, cwd=tmp, quiet=True)
+        run(latex, cwd=tmp, quiet=True)
+        log = (tmp / "cv.log").read_text(encoding="utf-8", errors="replace")
+        if "Citation" in log and "undefined" in log:
+            missing = sorted(set(re.findall(r"Citation `([^']*)' .*undefined", log)))
+            sys.exit(f"stopped: the CV cites papers that are not in cv-publications.bib: {missing}")
+
+        new_text, old_text = pdf_text(tmp / "cv.pdf"), pdf_text(CV / "cv.pdf") if (CV / "cv.pdf").exists() else ""
+        tex_changed = run(["git", "diff", "--quiet", "HEAD", "--", "cv.tex"], cwd=CV, check=False).returncode != 0
+        if new_text is not None and new_text == old_text and not tex_changed and SITE_PDF.read_bytes() == (CV / "cv.pdf").read_bytes():
+            print("PDF CV is up to date.")
+            return
+        for name in ("cv.pdf", "cv.bbl"):
+            shutil.copy(tmp / name, CV / name)
+        shutil.copy(tmp / "cv.pdf", SITE_PDF)
+        print(f"wrote CV/cv.pdf and {SITE_PDF.relative_to(ROOT)}")
+
+
+# ---------- news ----------
+
+def add_news(text):
+    numbers = [int(m.group(1)) for p in (ROOT / "_news").glob("announcement_*.md") if (m := re.search(r"_(\d+)\.md$", p.name))]
+    path = ROOT / "_news" / f"announcement_{max(numbers, default=0) + 1}.md"
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d 12:00:00-0000")
+    path.write_text(f"---\nlayout: post\ndate: {stamp}\ninline: true\nrelated_posts: false\n---\n\n{text.strip()}\n", encoding="utf-8")
+    print(f"wrote {path.relative_to(ROOT)}")
+
+
+# ---------- publish ----------
+
+def changes(repo):
+    return run(["git", "status", "--short"], cwd=repo, quiet=True).stdout.rstrip()
+
+
+def publish(message, yes):
+    site, cv = changes(ROOT), ""
+    if CV.is_dir():
+        cv = run(["git", "status", "--short", "--", *CV_TRACKED], cwd=CV, quiet=True).stdout.rstrip()
+    if not site and not cv:
+        print("Nothing to publish.")
+        return
+    if site:
+        print("homepage:\n" + site)
+    if cv:
+        print("CV folder:\n" + cv)
+    if not yes and input("\nCommit and push these? [y/N] ").strip().lower() != "y":
+        print("Left uncommitted.")
+        return
+    if site:
+        run(["git", "add", "-A"])
+        run(["git", "commit", "-q", "-m", message])
+        run(["git", "push", "-q"])
+        print("homepage pushed; the site updates in about 5 minutes.")
+    if cv:
+        run(["git", "add", "--", *[n for n in CV_TRACKED if (CV / n).exists()]], cwd=CV)
+        run(["git", "commit", "-q", "-m", message], cwd=CV)
+        run(["git", "push", "-q"], cwd=CV)
+        print("CV folder pushed.")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--news", metavar="TEXT", help="add a news item dated today")
+    ap.add_argument("-m", "--message", default="Update profile", help="commit message")
+    ap.add_argument("--yes", action="store_true", help="publish without asking")
+    ap.add_argument("--no-push", action="store_true", help="regenerate only")
+    args = ap.parse_args()
+
+    profile = json.loads(PROFILE.read_text(encoding="utf-8"))
+
+    step("Publications (Zotero)")
+    run([sys.executable, "-B", str(BIN / "sync-bib")])
+    step("Web CV, talks, cv.tex")
+    run([sys.executable, "-B", str(BIN / "build-profile")])
+
+    step("Checks")
+    problems = check_profile(profile)
+    for line in problems:
+        print("! " + line)
+    if not problems:
+        print("ok")
+
+    step("PDF CV")
+    if (CV / "cv.tex").exists():
+        build_cv_pdf(profile)
+    else:
+        print("skipped: the CV folder is not here")
+
+    if args.news:
+        step("News")
+        add_news(args.news)
+
+    if problems:
+        sys.exit("\nFix the lines marked ! above, then run bin/update again. Nothing was published.")
+    if not args.no_push:
+        step("Publish")
+        publish(args.message, args.yes)
+
+
+if __name__ == "__main__":
+    main()
