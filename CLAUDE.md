@@ -51,6 +51,7 @@ run overwrites them. It runs these steps, which also work on their own:
 
 | Step | Reads | Writes |
 | --- | --- | --- |
+| new papers | Zotero, answers typed in the terminal | a new entry in `profile.json`, a venue in `assets/js/bibsearch.js`, a news item |
 | `bin/sync-bib` | `papers` in `profile.json` + Zotero | `_bibliography/papers.bib` |
 | `bin/build-profile` | `profile.json` | `assets/json/resume.json`, `_data/talks.yml`, `CV/cv.tex` |
 | checks | `profile.json`, `assets/` | stops if a paper file is missing, a venue badge has no filter button, or a paper is in no CV group |
@@ -91,15 +92,13 @@ Every checklist ends with `bin/update`.
 1. Add the paper to the Zotero collection `My Publications`.
 2. Put the PDF in `assets/pdf/` and the thumbnail in
    `assets/img/publication_preview/`.
-3. In `profile.json`, add an entry under the paper's Zotero citation key at the
-   top of `papers.entries`: under `site`, `abbr` (venue badge), `selected: true`
-   to show it on the homepage, `pdf`, `preview`, and optionally `slides`,
-   `poster`, `artifact`, `award_name`; under `cv`, the `label` shown in the CV
-   and `cofirst: true` for a co-first paper. Add the key to the right group in
-   `papers.cv_sections`.
-4. `bin/update --news "Our paper ... has been accepted at ..."`. If it reports a
-   venue without a filter button, add the venue to `VENUE_GROUPS` in
-   `assets/js/bibsearch.js` and run it again.
+3. `bin/update`. It finds papers that are in the Zotero collection but not in
+   `profile.json` and asks for the venue badge, CV label, PDF and thumbnail
+   file names, front-page flag, co-first flag, CV group, and a news item. It
+   writes the entry at the top of `papers.entries`, adds the key to
+   `papers.cv_sections`, and adds a missing venue to `VENUE_GROUPS` in
+   `assets/js/bibsearch.js`. Optional fields (`slides`, `poster`, `artifact`,
+   `award_name`) and `override` lines are added by hand under the entry.
 
 ### New talk
 

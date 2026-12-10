@@ -8,7 +8,7 @@
 
 | 하고 싶은 일 | 고칠 곳 | 실행 |
 | --- | --- | --- |
-| 새 논문 | 아래 "새 논문" 참고 | `bin/update --news "소식 문구"` |
+| 새 논문 | Zotero에 추가, 파일 넣기 (아래 "새 논문") | `bin/update` |
 | 논문 제목·저자·학회·DOI 수정 | Zotero | `bin/update` |
 | 새 발표 | `profile.json` → `talks` 맨 위 | `bin/update` |
 | 수상 · 연구비 | `profile.json` → `awards` / `grants` | `bin/update --news "..."` |
@@ -24,20 +24,12 @@
 
 1. Zotero의 `My Publications` 컬렉션에 논문을 추가한다.
 2. 논문 PDF 파일을 `assets/pdf/`에 복사한다. 홈페이지의 "PDF" 버튼이 이 파일을 연다.
-3. 논문 목록 왼쪽에 보이는 작은 그림(16:9 PNG)을 `assets/img/publication_preview/`에 복사한다. 없으면 그림 없이 나온다.
-4. `profile.json`의 `papers.entries` 맨 위에 아래처럼 추가한다. `pdf`와 `preview`에는 2, 3에서 넣은 파일 이름을 그대로 적는다.
+3. 논문 목록 왼쪽에 보이는 작은 그림(16:9 PNG)을 `assets/img/publication_preview/`에 복사한다. 없어도 된다.
+4. `bin/update`를 실행한다. 새 논문을 알아서 찾아 몇 가지를 묻는다. 대부분 Enter만 누르면 된다.
 
-```json
-"leeNewPaper2028": {
-  "cv": { "label": "ICSE'28" },
-  "site": { "abbr": "ICSE", "selected": true, "pdf": "new-paper.pdf", "preview": "new-image.png", "bibtex_show": true }
-}
-```
+묻는 것: 홈페이지 배지(ICSE), CV에 찍힐 이름(ICSE'27), PDF와 그림 파일, 첫 화면에 보일지, 공동 1저자인지, CV의 어느 묶음인지, 소식 문구.
 
-- `leeNewPaper2028` 자리에는 Zotero의 citation key를 적는다.
-- `abbr`은 홈페이지 배지, `label`은 CV에 찍히는 이름, `selected`는 첫 화면에 보일지 여부다.
-- 같은 citation key를 `papers.cv_sections`의 알맞은 묶음에도 넣는다.
-- 공동 1저자면 `cv`에 `"cofirst": true`를 넣는다.
+답한 내용은 `profile.json`의 `papers`에 적힌다. 나중에 바꾸려면 거기서 고치고 `bin/update`를 다시 실행한다.
 
 ## 파일 위치
 
