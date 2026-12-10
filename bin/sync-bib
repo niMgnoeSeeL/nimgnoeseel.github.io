@@ -120,6 +120,8 @@ def merge(zotero_entries, cfg):
     excluded = set(cfg.get("exclude") or [])
     by_key = {key: (typ, fields) for typ, key, fields in zotero_entries}
     wanted = cfg.get("entries") or {}
+    if not by_key:
+        sys.exit("Zotero returned an empty export. Check the collection name in site.yml and run again.")
 
     missing = [k for k in wanted if k not in by_key]
     unlisted = [k for k in by_key if k not in wanted and k not in excluded]
