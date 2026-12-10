@@ -44,12 +44,21 @@
   ],
   "Academic Positions": [
     {
+      "name": "POSTECH",
+      "location": "Pohang, South Korea",
+      "position": "Assistant Professor",
+      "url": "https://cse.postech.ac.kr/",
+      "startDate": "2027-02-16",
+      "summary": "Assistant Professor in the Department of Computer Science and Engineering."
+    },
+    {
       "name": "UCLA",
       "location": "Los Angeles, CA, USA",
       "position": "Postdoctoral Researcher",
       "url": "https://web.cs.ucla.edu/~miryung/index.html",
       "startDate": "2025-06-16",
-      "summary": "Working as a postdoctoral researcher at UCLA's SEAL lab, focusing on statistical software engineering."
+      "endDate": "2026-12-31",
+      "summary": "Worked as a postdoctoral researcher at UCLA's SEAL lab, focusing on statistical software engineering."
     },
     {
       "name": "Max Planck Institute for Security and Privacy (MPI-SP)",
