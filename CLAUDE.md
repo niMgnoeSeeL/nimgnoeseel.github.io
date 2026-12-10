@@ -9,6 +9,8 @@ Jekyll site built on the [al-folio](https://github.com/alshedivat/al-folio) them
 - **Local preview**: `docker compose up` serves <http://localhost:8080> with live
   reload. Jekyll restarts by itself when `_config.yml` changes.
 - `_site/` is build output; never edit it.
+- `HOWTO.md` is the owner's one-page cheat sheet (Korean). Keep it to one screen
+  and update it whenever the workflow in this file changes.
 
 ## Where things live
 

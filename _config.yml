@@ -188,6 +188,7 @@ exclude:
   - docker-compose-slim.yml
   - FAQ.md
   - Gemfile
+  - HOWTO.md
   - Gemfile.lock
   - INSTALL.md
   - LICENSE
