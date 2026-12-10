@@ -194,6 +194,7 @@ exclude:
   - lighthouse_results/
   - package.json
   - package-lock.json
+  - profile.json # single source for the generated data files; see bin/build-profile
   - purgecss.config.js
   - README.md
   - readme_preview/

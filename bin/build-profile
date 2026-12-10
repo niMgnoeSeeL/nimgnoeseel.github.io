@@ -1,0 +1,418 @@
+#!/usr/bin/env python3
+"""Generate the web CV data, the talks list and the LaTeX CV from profile.json.
+
+profile.json (repository root) is the single source for everything about the
+person: positions, education, grants, awards, teaching, advising, service,
+talks, research experience, references and the per-paper settings.
+
+Usage:
+  bin/build-profile           rewrite the generated files
+  bin/build-profile --check   show which files would change, write nothing
+
+Generated files (never edit them by hand):
+  assets/json/resume.json     web CV (/cv/)
+  _data/talks.yml             talks page (/talks/)
+  CV/cv.tex                   LaTeX CV. Only the part after the \\nobibliography
+                              line is generated; the preamble above it is kept.
+                              Skipped when the CV folder is not present.
+
+The `papers` section is read by bin/sync-bib, which writes papers.bib.
+
+Conventions in profile.json:
+  - Text may use light Markdown: *emphasis* and **bold**.
+  - A `cv` or `web` block holds wording that only that output uses.
+  - A talk without `web` is CV-only; a talk without `cv` is homepage-only.
+"""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+try:
+    import yaml
+except ImportError:
+    sys.exit("build-profile needs PyYAML: pip install pyyaml")
+
+ROOT = Path(__file__).resolve().parent.parent
+PROFILE = ROOT / "profile.json"
+RESUME_JSON = ROOT / "assets" / "json" / "resume.json"
+TALKS_YML = ROOT / "_data" / "talks.yml"
+CV_TEX = ROOT / "CV" / "cv.tex"
+NOTE = "GENERATED from profile.json by bin/build-profile. Do not edit by hand."
+CV_MARK = "\\nobibliography"
+MONTHS = ["Jan.", "Feb.", "Mar.", "Apr.", "May", "Jun.", "Jul.", "Aug.", "Sep.", "Oct.", "Nov.", "Dec."]
+PDF_BASE = "https://nimgnoeseel.github.io/assets/pdf/"
+
+
+# ---------- text conversion ----------
+
+def tex(s):
+    s = str(s)
+    s = s.replace("&", r"\&").replace("%", r"\%").replace("#", r"\#")
+    s = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", s)
+    s = re.sub(r"\*(.+?)\*", r"\\emph{\1}", s)
+    s = re.sub(r"€([\d,]+)", r"\\euro{\1}", s)
+    s = s.replace("~ ", r"$\sim$ ")
+    s = s.replace("–", "--").replace("—", "---")
+    s = s.replace("⟨", r"$\langle$").replace("⟩", r"$\rangle$")
+    return s
+
+
+def plain(s):
+    return re.sub(r"\*\*(.+?)\*\*", r"\1", str(s))
+
+
+def month(d):
+    y, m = str(d).split("-")[:2]
+    return f"{MONTHS[int(m) - 1]} {y}"
+
+
+def span(start, end):
+    return f"{month(start)} -- {month(end) if end else 'Present'}"
+
+
+# ---------- CV ----------
+
+def cv_header(b):
+    lines = [rf"{{\Huge \scshape {b['name']}}} \\ \vspace{{10pt}}"]
+    addr = b["cv"]["address"]
+    lines += [rf"{a} \\" for a in addr[:-1]]
+    lines.append(rf"{addr[-1]} \\ \vspace{{5pt}}")
+    lines.append(
+        rf"\small \raisebox{{-0.1\height}}\faPhone\ {b['phone']}  ~ "
+        rf"\href{{mailto:{b['email']}}}{{\raisebox{{-0.2\height}}\faEnvelope\  \underline{{{b['email']}}}}} ~"
+    )
+    lines.append(rf"\href{{{b['scholar']}}}{{\raisebox{{-0.2\height}}\faUniversity\ \underline{{Google Scholar}}}}  ~")
+    return lines
+
+
+def cv_positions(positions):
+    out = [r"\section{Academic Positions}", r"\resumeSubHeadingListStart"]
+    for p in positions:
+        out.append(r"\vspace{-2pt}")
+        out.append(rf"\item {p['institution']} ({p['short']}) \hfill {p['country']} \vspace{{-2pt}}")
+        out.append(
+            rf"\vspace{{-2pt}} \item \hspace{{10pt}} \textbf{{{p['role']}, {p['unit']}}} \hfill  {span(p['start'], p.get('end'))}"
+        )
+        if p.get("head"):
+            out.append(rf"\vspace{{-5pt}} \item \hspace{{20pt}} Group head: {p['head']}")
+    out.append(r"\resumeSubHeadingListEnd")
+    return out
+
+
+def cv_education(e):
+    out = [r"\section{Education}", r"\resumeSubHeadingListStart", r"\vspace{-2pt}"]
+    out.append(rf"\item {e['institution']} ({e['short']}) \hfill {e['country']} \vspace{{-2pt}}")
+    for d in e["degrees"]:
+        out.append(
+            rf"\vspace{{-2pt}} \item \hspace{{10pt}} \textbf{{{d['degree']}, {d['area']}}} \hfill  {span(d['start'], d['end'])}"
+        )
+        if d.get("advisor"):
+            out.append(rf"\vspace{{-5pt}} \item \hspace{{20pt}} Advisor: {d['advisor']}")
+        if d.get("second_major"):
+            out.append(rf"\vspace{{-5pt}} \item \hspace{{10pt}} \textbf{{{d['degree']}, {d['second_major']}}}")
+    out.append(r"\resumeSubHeadingListEnd")
+    return out
+
+
+def cv_publications(papers):
+    out = [
+        r"\section{Publications \scriptsize{$~$\normalfont *Each marker text contains the hyperlink to the corresponding paper.}}"
+    ]
+    entries = papers["entries"]
+    for sec in papers["cv_sections"]:
+        out.append(rf"\textbf{{{sec['title']}}}\vspace{{-4pt}}")
+        out.append(r"\begin{description}[leftmargin=2cm,style=multiline,align=parright]")
+        for key in sec["papers"]:
+            e = entries[key]
+            cv = e["cv"]
+            link = cv.get("link") or PDF_BASE + e["site"]["pdf"]
+            label = cv["label"]
+            if cv.get("sublabel"):
+                label = rf"\begin{{tabular}}[t]{{@{{}}c@{{}}}}{label} \\ \emph{{{cv['sublabel']}}}\end{{tabular}}"
+            line = rf"  \item[\href{{{link}}}{{{label}}}] \bibentry{{{cv.get('key', key)}}}"
+            if cv.get("cofirst"):
+                line += r" \par (*\emph{Co-first authors with equal contribution})"
+            out.append(line)
+        out.append(r"\end{description}")
+    return out
+
+
+def cv_grants(grants):
+    out = [r"\section{Grants and Fellowships}", r"\begin{itemize}"]
+    for g in grants:
+        dur = f"{g['start'].replace('-', '.')} -- {g['end'].replace('-', '.')}"
+        out += [
+            rf"  \item Title: \emph{{{tex(g['title'])}}} \\",
+            rf"        Funding Agency: {tex(g['agency'])} \\",
+            rf"        Grant ID: {tex(g['grant_id'])} \\",
+            rf"        Amount: {tex(g['amount'])} \\",
+            rf"        Duration: {dur} \\",
+            rf"        Role: {tex(g['role'])}",
+        ]
+    out.append(r"\end{itemize}")
+    return out
+
+
+def cv_awards(awards):
+    out = [r"\section{Awards and Honors}", r"\begin{itemize}"]
+    for a in awards:
+        if "title" not in a:
+            out.append(rf"  \item {tex(a['cv'])}")
+            continue
+        out.append(rf"  \item \textbf{{{a['title']}}}, {a['by']}, {a['year']}")
+        if a.get("detail"):
+            out += [
+                r"        \vspace{-5pt}\begin{itemize}",
+                rf"          \item \emph{{{tex(a['detail'])}}}",
+                r"        \end{itemize}",
+            ]
+    out.append(r"\end{itemize}")
+    return out
+
+
+def cv_teaching(groups):
+    out = [r"\section{Teaching Experience}"]
+    for g in groups:
+        out += [rf"\textbf{{{g['group']}}}\vspace{{-4pt}}", r"\begin{itemize}"]
+        out += [rf"  \item {tex(c['course'])} \hfill {c['term']}" for c in g["courses"]]
+        out.append(r"\end{itemize}")
+    return out
+
+
+def cv_advising(groups):
+    out = [r"\section{Advising and Mentorship}"]
+    for g in groups:
+        out += [rf"\textbf{{{g['group']}}}\vspace{{-4pt}}", r"\begin{itemize}"]
+        for s in g["students"]:
+            out += [
+                rf"  \item \textbf{{{s['name']}}} ({s['affiliation']}) \hfill {span(s['start'], s['end'])} \vspace{{-6pt}}",
+                r"        \begin{itemize}[leftmargin=.5cm]",
+                rf"          \item[] {tex(s['description'])}",
+                r"        \end{itemize}",
+            ]
+        out.append(r"\end{itemize}")
+    return out
+
+
+def cv_service(s):
+    out = [r"\section{Service to the Community}", r"\textbf{Academic/Professional Service}\vspace{-4pt}", r"\begin{itemize}"]
+    out.append(rf"  \item Organizing committee: {s['organizing_committee']}")
+    out += [r"  \item Program committee: ", r"  \begin{itemize}"]
+    for y in s["program_committee"]:
+        tracks = " / ".join(f"({t['track']}) {', '.join(t['venues'])}" for t in y["tracks"])
+        out.append(rf"    \item {y['year']}: {tracks}")
+    out.append(r"  \end{itemize}")
+    out.append(rf"  \item Journal Invited Reviewer: {s['journal_reviewer']}")
+    out.append(r"\end{itemize}")
+    out += [r"\textbf{Institutional/Departmental Service}\vspace{-4pt}", r"\begin{itemize}"]
+    for i in s["institutional"]:
+        years = f"{i['start'][:4]} -- {i['end'][:4]}"
+        tight = r" \vspace{-6pt}" if i.get("cv_tight") else ""
+        out += [
+            rf"  \item {i['title']}, {i['organization']} \hfill {years}{tight}",
+            r"        \begin{itemize}[leftmargin=.5cm]",
+            rf"          \item[] {tex(i['description'])}",
+            r"        \end{itemize}",
+        ]
+    out.append(r"\end{itemize}")
+    return out
+
+
+def cv_talks(talks):
+    out = [r"\section{Invited Talks and Presentations}", r"\begin{itemize}"]
+    for t in talks:
+        cv = t.get("cv")
+        if cv is None:
+            continue
+        title = tex(cv.get("title") or t["title"])
+        venue, when = tex(cv["venue"]), month(t["date"])
+        if cv.get("prefix"):
+            head = rf"\textbf{{{cv['prefix']}: ``\textit{{{title}}},''}}"
+            sep = r"\\" if cv.get("break") else " "
+        else:
+            head = rf"\emph{{{title}}}"
+            sep = (r", \\" if cv.get("comma_before_break") else r"\\") if cv.get("break") else ", "
+        out.append(rf"  \item {head}{sep}{venue} \hfill {when}")
+    out.append(r"\end{itemize}")
+    return out
+
+
+def cv_research(items):
+    out = [r"\section{Research Experience}", r"\resumeSubHeadingListStart"]
+    for r in items:
+        out += [
+            r"\resumeSubheading",
+            rf"{{{r['organization']}}}{{{span(r['start'], r['end'])}}}",
+            rf"{{{r['role']}}}{{{r['place']}}}",
+            r"\resumeItemListStart",
+        ]
+        out += [rf"\resumeItem{{{tex(i)}}}" for i in r["items"]]
+        out.append(r"\resumeItemListEnd")
+    out.append(r"\resumeSubHeadingListEnd")
+    return out
+
+
+def build_cv(p, current):
+    """Keep `current` (the existing cv.tex) through its \\nobibliography line; regenerate the rest."""
+    lines = current.split("\n")
+    marks = [i for i, line in enumerate(lines) if line.startswith(CV_MARK)]
+    if not marks:
+        sys.exit(f"{CV_TEX}: no line starting with {CV_MARK}; cannot tell where the generated part begins.")
+    preamble = "\n".join(lines[: marks[0] + 1]) + "\n"
+    body = ["", f"% {NOTE} (homepage repository)", ""]
+    body += cv_header(p["basics"]) + [""]
+    body += [r"\section{Research Summary}", "", tex(p["basics"]["cv"]["summary"]), ""]
+    for section in (
+        cv_positions(p["positions"]),
+        cv_education(p["education"]),
+        cv_publications(p["papers"]),
+        cv_grants(p["grants"]),
+        cv_awards(p["awards"]),
+        cv_teaching(p["teaching"]),
+        cv_advising(p["advising"]),
+        cv_service(p["service"]),
+        cv_talks(p["talks"]),
+        cv_research(p["research_experience"]),
+    ):
+        body += section + [""]
+    return preamble + "\n".join(body) + "\\end{document}\n"
+
+
+# ---------- homepage ----------
+
+def build_resume(p):
+    b, e = p["basics"], p["education"]
+    education = []
+    for d in e["degrees"]:
+        row = {
+            "institution": f"{e['institution']} ({e['short']})",
+            "location": e["web_location"],
+            "area": d["area"],
+            "studyType": d["degree"],
+            "startDate": d["start"],
+            "endDate": d["end"],
+        }
+        if d.get("second_major"):
+            row["courses"] = [f"Double major in {d['second_major']}"]
+        education.append(row)
+    positions = []
+    for x in p["positions"]:
+        w = x["web"]
+        row = {"name": w["name"], "location": w["location"], "position": x["role"], "url": w["url"], "startDate": x["start"]}
+        if x.get("end"):
+            row["endDate"] = x["end"]
+        row["summary"] = w["summary"]
+        if w.get("highlights"):
+            row["highlights"] = w["highlights"]
+        positions.append(row)
+    grants = [
+        {
+            "title": g["title"],
+            "agency": g["agency"],
+            "grant_id": plain(g["grant_id"]),
+            "amount": g["amount"],
+            "startDate": g["start"],
+            "endDate": g.get("web", {}).get("end", g["end"]),
+            "role": g["role"],
+        }
+        for g in p["grants"]
+    ]
+    awards = []
+    for a in p["awards"]:
+        w = a.get("web")
+        if not w:
+            continue
+        row = {"title": w.get("title", a.get("title")), "date": w["date"], "awarder": w["awarder"]}
+        if w.get("summary"):
+            row["summary"] = w["summary"]
+        awards.append(row)
+    s = p["service"]
+    community = {
+        i["title"]: {
+            "Organization": i.get("web", {}).get("organization", i["organization"]),
+            "startDate": i["start"],
+            "endDate": i["end"],
+            "Role": i["description"],
+        }
+        for i in s["institutional"]
+    }
+    return {
+        "basics": {
+            "name": b["name"],
+            "image": "",
+            "email": b["email"],
+            "url": b["url"],
+            "summary": b["web"]["summary"],
+            "location": b["web"]["location"],
+        },
+        "education": education,
+        "Academic Positions": positions,
+        "publications": [{}],
+        "Grants and Fellowships": grants,
+        "Awards and Honors": awards,
+        "services": {
+            "academic": {
+                "Organizing Committee": s["organizing_committee"],
+                "Program Committee": s["web_program_committee"],
+                "Journal Reviewer": s["journal_reviewer"],
+            },
+            "community": community,
+        },
+        "Invited Talks": [{}],
+        "references": [
+            {"name": r["name"], "icon": "fa-solid fa-thumbtack", "affiliation": r["affiliation"], "email": r["email"]}
+            for r in p["references"]
+        ],
+    }
+
+
+def build_talks(p):
+    rows = []
+    for t in p["talks"]:
+        w = t.get("web")
+        if w is None:
+            continue
+        row = {"year": int(str(t["date"])[:4])}
+        if w.get("prefix"):
+            row["prefix"] = w["prefix"]
+        row["title"] = w.get("title") or t["title"]
+        if w.get("note"):
+            row["note"] = w["note"]
+        row["location"] = w["location"]
+        for k in ("slides", "handson"):
+            if w.get(k):
+                row[k] = w[k]
+        rows.append(row)
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="report changes without writing")
+    args = ap.parse_args()
+
+    profile = json.loads(PROFILE.read_text(encoding="utf-8"))
+    outputs = {
+        RESUME_JSON: f"// {NOTE}\n" + json.dumps(build_resume(profile), ensure_ascii=False, indent=2) + "\n",
+        TALKS_YML: f"# {NOTE}\n" + yaml.safe_dump(build_talks(profile), sort_keys=False, allow_unicode=True, width=100000),
+    }
+    if CV_TEX.exists():
+        outputs[CV_TEX] = build_cv(profile, CV_TEX.read_text(encoding="utf-8"))
+    else:
+        print(f"skipped {CV_TEX.relative_to(ROOT)}: the CV folder is not here")
+
+    changed = [path for path, text in outputs.items() if not path.exists() or path.read_text(encoding="utf-8") != text]
+    for path in outputs:
+        state = ("would change" if args.check else "wrote") if path in changed else "up to date"
+        print(f"{state}: {path.relative_to(ROOT)}")
+    if args.check:
+        sys.exit(1 if changed else 0)
+    for path in changed:
+        path.write_text(outputs[path], encoding="utf-8")
+    print("Publications: run bin/sync-bib (Zotero must be running) after changing the `papers` section.")
+
+
+if __name__ == "__main__":
+    main()

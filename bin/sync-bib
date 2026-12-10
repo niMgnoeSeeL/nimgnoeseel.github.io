@@ -1,9 +1,22 @@
 #!/usr/bin/env python3
-"""Generate _bibliography/papers.bib from Zotero plus _bibliography/site.yml.
+"""Generate _bibliography/papers.bib from Zotero plus the `papers` section of profile.json.
 
 Bibliographic facts (title, authors, venue, pages, DOI, ...) come from the
-Zotero collection named in site.yml. Everything that only the homepage needs
-(venue badge, PDF/slides links, thumbnails, pinned wording) comes from site.yml.
+Zotero collection named in `papers.zotero_collection`. Everything that only the
+homepage needs comes from `papers` in profile.json:
+
+  entries           papers shown on the homepage, newest first, keyed by their
+                    Zotero citation key
+    key             citation key used on the homepage, if it differs
+    site            homepage-only fields: badge, PDF, slides, thumbnail, ...
+    override        fields whose homepage wording differs from Zotero; delete a
+                    line to use the Zotero value instead
+    drop            Zotero fields left out for this paper
+    cv              how the LaTeX CV lists the paper (used by bin/build-profile)
+  exclude           Zotero entries that are not shown on the homepage
+  site_only_fields  fields always taken from profile.json, never from Zotero
+  never_publish     Zotero fields removed from every entry
+  cv_sections       grouping of the papers in the LaTeX CV (bin/build-profile)
 
 Usage:
   bin/sync-bib            fetch from the running Zotero and rewrite papers.bib
@@ -14,6 +27,7 @@ Zotero must be running with the Better BibTeX plugin (it serves the export on
 localhost:23119).
 """
 import argparse
+import json
 import re
 import sys
 import urllib.error
@@ -21,18 +35,13 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-try:
-    import yaml
-except ImportError:
-    sys.exit("sync-bib needs PyYAML: pip install pyyaml")
-
 ROOT = Path(__file__).resolve().parent.parent
-SITE_YML = ROOT / "_bibliography" / "site.yml"
+PROFILE = ROOT / "profile.json"
 PAPERS_BIB = ROOT / "_bibliography" / "papers.bib"
 MONTHS = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"}
 HEADER = (
     "% GENERATED FILE. Do not edit by hand.\n"
-    "% Source: Zotero + _bibliography/site.yml, merged by bin/sync-bib.\n\n"
+    "% Source: Zotero + the `papers` section of profile.json, merged by bin/sync-bib.\n\n"
 )
 
 ENTRY_RE = re.compile(r"@(\w+)\s*\{\s*([^,\s]+)\s*,")
@@ -121,15 +130,15 @@ def merge(zotero_entries, cfg):
     by_key = {key: (typ, fields) for typ, key, fields in zotero_entries}
     wanted = cfg.get("entries") or {}
     if not by_key:
-        sys.exit("Zotero returned an empty export. Check the collection name in site.yml and run again.")
+        sys.exit("Zotero returned an empty export. Check `papers.zotero_collection` in profile.json and run again.")
 
     missing = [k for k in wanted if k not in by_key]
     unlisted = [k for k in by_key if k not in wanted and k not in excluded]
     if missing:
-        msg = ["These entries of site.yml are not in the Zotero collection:"]
+        msg = ["These entries of `papers` in profile.json are not in the Zotero collection:"]
         msg += [f"  {k}" for k in missing]
         if unlisted:
-            msg.append("Zotero entries not listed in site.yml (was a citation key renamed?):")
+            msg.append("Zotero entries not listed in profile.json (was a citation key renamed?):")
             msg += [f"  {k}" for k in unlisted]
         sys.exit("\n".join(msg))
 
@@ -177,7 +186,7 @@ def main():
     ap.add_argument("--from", dest="source", help="read the Zotero export from this file")
     args = ap.parse_args()
 
-    cfg = yaml.safe_load(SITE_YML.read_text(encoding="utf-8"))
+    cfg = json.loads(PROFILE.read_text(encoding="utf-8"))["papers"]
     raw = Path(args.source).read_text(encoding="utf-8") if args.source else fetch_zotero(cfg["zotero_collection"])
     merged, unlisted = merge(parse_bib(raw), cfg)
 
@@ -188,7 +197,7 @@ def main():
     if not changes:
         print("papers.bib is up to date.")
     if unlisted:
-        print("\nIn Zotero but not on the homepage (add to `entries` or `exclude` in site.yml):")
+        print("\nIn Zotero but not on the homepage (add to `papers.entries` or `papers.exclude` in profile.json):")
         for key in unlisted:
             print(f"  {key}")
 
