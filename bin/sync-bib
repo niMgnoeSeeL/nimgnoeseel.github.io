@@ -18,6 +18,9 @@ homepage needs comes from `papers` in profile.json:
   never_publish     Zotero fields removed from every entry
   cv_sections       grouping of the papers in the LaTeX CV (bin/build-profile)
 
+The same Zotero export is also saved unchanged as CV/cv-publications.bib, the
+bibliography that CV/cv.tex reads. Skipped when the CV folder is not present.
+
 Usage:
   bin/sync-bib            fetch from the running Zotero and rewrite papers.bib
   bin/sync-bib --check    show what would change, write nothing
@@ -38,6 +41,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PROFILE = ROOT / "profile.json"
 PAPERS_BIB = ROOT / "_bibliography" / "papers.bib"
+CV_BIB = ROOT / "CV" / "cv-publications.bib"
+CV_HEADER = "% GENERATED FILE. Do not edit by hand.\n% Source: Zotero, exported by bin/sync-bib (homepage repository).\n\n"
 MONTHS = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"}
 HEADER = (
     "% GENERATED FILE. Do not edit by hand.\n"
@@ -201,8 +206,16 @@ def main():
         for key in unlisted:
             print(f"  {key}")
 
+    cv_text = CV_HEADER + raw
+    cv_stale = CV_BIB.parent.is_dir() and (not CV_BIB.exists() or CV_BIB.read_text(encoding="utf-8") != cv_text)
+    if cv_stale and args.check:
+        print(f"\n{CV_BIB.relative_to(ROOT)} would change.")
+
     if args.check:
-        sys.exit(1 if changes else 0)
+        sys.exit(1 if changes or cv_stale else 0)
+    if cv_stale:
+        CV_BIB.write_text(cv_text, encoding="utf-8")
+        print(f"\nwrote {CV_BIB.relative_to(ROOT)}")
     text = format_bib(merged)
     if not PAPERS_BIB.exists() or PAPERS_BIB.read_text(encoding="utf-8") != text:
         PAPERS_BIB.write_text(text, encoding="utf-8")

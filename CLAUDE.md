@@ -45,7 +45,7 @@ by hand, because the next run overwrites them.
 | Script | Reads | Writes |
 | --- | --- | --- |
 | `bin/build-profile` | `profile.json` | `assets/json/resume.json`, `_data/talks.yml`, `CV/cv.tex` |
-| `bin/sync-bib` | `papers` in `profile.json` + Zotero | `_bibliography/papers.bib` |
+| `bin/sync-bib` | `papers` in `profile.json` + Zotero | `_bibliography/papers.bib`, `CV/cv-publications.bib` |
 
 Both accept `--check`, which shows what would change without writing.
 
@@ -58,9 +58,11 @@ Both accept `--check`, which shows what would change without writing.
   line (the LaTeX preamble) and regenerates everything after it. Without the CV
   folder the script skips that file.
 - **Zotero** (collection `My Publications`) holds the bibliographic facts: title,
-  authors, venue, pages, DOI, abstract. The same collection feeds the PDF CV
-  through `CV/mypublications.bib`. Zotero must be running for `bin/sync-bib`
-  (Better BibTeX serves the export on localhost).
+  authors, venue, pages, DOI, abstract. `bin/sync-bib` also saves the collection
+  as `CV/cv-publications.bib`, the bibliography of `CV/cv.tex`. It is in BibTeX
+  format because the CV uses the `unsrt` style, which prints no journal name or
+  year from a BibLaTeX export. Zotero must be running for `bin/sync-bib` (Better
+  BibTeX serves the export on localhost).
 - **`papers` in `profile.json`** holds the rest: which papers the homepage shows
   and in what order (`entries`), venue badge, PDF/slides/poster links, thumbnail,
   `selected`, awards (`site`), `override` lines that pin homepage wording where
@@ -69,7 +71,8 @@ Both accept `--check`, which shows what would change without writing.
 ## Update checklists
 
 Every checklist ends the same way: run `bin/build-profile`, compile `CV/cv.tex`
-in the CV folder, and copy the result to `assets/pdf/cv.pdf`.
+in the CV folder (`pdflatex cv`, `bibtex cv`, `pdflatex cv`, `./modify_bbl.sh`),
+and copy the result to `assets/pdf/cv.pdf`.
 
 ### New paper
 
