@@ -8,7 +8,7 @@
 
 | 하고 싶은 일 | 고칠 곳 | 실행 |
 | --- | --- | --- |
-| 새 논문 | ① Zotero `My Publications`에 추가 ② PDF·썸네일 넣기 ③ `profile.json` → `papers` (아래 예시) | `bin/update --news "소식 문구"` |
+| 새 논문 | 아래 "새 논문" 참고 | `bin/update --news "소식 문구"` |
 | 논문 제목·저자·학회·DOI 수정 | Zotero | `bin/update` |
 | 새 발표 | `profile.json` → `talks` 맨 위 | `bin/update` |
 | 수상 · 연구비 | `profile.json` → `awards` / `grants` | `bin/update --news "..."` |
@@ -20,9 +20,12 @@
 
 `profile.json`의 다른 항목은 기존 것을 복사해서 고치면 된다.
 
-## 새 논문 예시
+## 새 논문
 
-`papers.entries` 맨 위에 추가한다. 이름표(`lee...2028`)는 Zotero의 citation key.
+1. Zotero의 `My Publications` 컬렉션에 논문을 추가한다.
+2. 논문 PDF 파일을 `assets/pdf/`에 복사한다. 홈페이지의 "PDF" 버튼이 이 파일을 연다.
+3. 논문 목록 왼쪽에 보이는 작은 그림(16:9 PNG)을 `assets/img/publication_preview/`에 복사한다. 없으면 그림 없이 나온다.
+4. `profile.json`의 `papers.entries` 맨 위에 아래처럼 추가한다. `pdf`와 `preview`에는 2, 3에서 넣은 파일 이름을 그대로 적는다.
 
 ```json
 "leeNewPaper2028": {
@@ -31,14 +34,17 @@
 }
 ```
 
-같은 이름표를 `papers.cv_sections`의 알맞은 묶음에도 넣는다. 공동 1저자면 `cv`에 `"cofirst": true`를 넣는다.
+- `leeNewPaper2028` 자리에는 Zotero의 citation key를 적는다.
+- `abbr`은 홈페이지 배지, `label`은 CV에 찍히는 이름, `selected`는 첫 화면에 보일지 여부다.
+- 같은 citation key를 `papers.cv_sections`의 알맞은 묶음에도 넣는다.
+- 공동 1저자면 `cv`에 `"cofirst": true`를 넣는다.
 
 ## 파일 위치
 
 | 무엇 | 어디 |
 | --- | --- |
 | 논문 PDF · 슬라이드 | `assets/pdf/` |
-| 논문 썸네일 (16:9 PNG) | `assets/img/publication_preview/` |
+| 논문 목록의 작은 그림 | `assets/img/publication_preview/` |
 | 소식 글 | `_news/` (`--news`가 만든다) |
 | CV 원본 | `CV/` (Dropbox의 CV 폴더) |
 
